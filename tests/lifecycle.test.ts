@@ -23,8 +23,8 @@ function view(agent: FakeAgent): QuiescentAgent {
   return agent as unknown as QuiescentAgent
 }
 
-function lifecycle(waitForChildren: SubagentLifecycle['waitForChildren']): SubagentLifecycle {
-  return { waitForChildren, drainDescendants: vi.fn(() => Promise.resolve()) }
+function lifecycle(waitForTreeWork: SubagentLifecycle['waitForTreeWork']): SubagentLifecycle {
+  return { waitForTreeWork, drainDescendants: vi.fn(() => Promise.resolve()) }
 }
 
 describe('waitForQuiescence', () => {
@@ -47,7 +47,7 @@ describe('waitForQuiescence', () => {
 
     await waitForQuiescence(subagents, view(agent), new AbortController().signal)
 
-    expect(subagents.waitForChildren).toHaveBeenCalledTimes(3)
+    expect(subagents.waitForTreeWork).toHaveBeenCalledTimes(3)
     expect(agent.whenIdle).toHaveBeenCalledTimes(3)
   })
 
@@ -120,7 +120,7 @@ describe('settleCancelled', () => {
       return Promise.resolve()
     })
     const subagents: SubagentLifecycle = {
-      waitForChildren: vi.fn(() => Promise.resolve(false)),
+      waitForTreeWork: vi.fn(() => Promise.resolve(false)),
       drainDescendants: vi.fn(() => {
         order.push('drain')
         return Promise.resolve()
@@ -154,7 +154,7 @@ describe('settleCancelled', () => {
     const onDrainError = vi.fn()
     const failure = new Error('drain failed')
     const subagents: SubagentLifecycle = {
-      waitForChildren: vi.fn(() => Promise.resolve(false)),
+      waitForTreeWork: vi.fn(() => Promise.resolve(false)),
       drainDescendants: vi.fn(() => Promise.reject(failure)),
     }
 
@@ -162,5 +162,42 @@ describe('settleCancelled', () => {
 
     expect(onDrainError).toHaveBeenCalledWith(failure)
     expect(agent.whenIdle).toHaveBeenCalled()
+  })
+})
+
+describe('subagent method-name compatibility', () => {
+  it('accepts the pre-0.2.2 name waitForChildren', async () => {
+    const agent = fakeAgent()
+    let pending = 1
+    const waitForChildren = vi.fn(() => {
+      if (pending === 0) return Promise.resolve(false)
+      pending -= 1
+      agent.session.seq += 1
+      return Promise.resolve(true)
+    })
+    const subagents: SubagentLifecycle = {
+      waitForChildren,
+      drainDescendants: vi.fn(() => Promise.resolve()),
+    }
+    await expect(waitForQuiescence(subagents, view(agent), new AbortController().signal)).resolves.toBe('settled')
+    expect(waitForChildren).toHaveBeenCalled()
+  })
+
+  it('treats the UNAUTHORIZED rejection for a non-root agent as "nothing joined"', async () => {
+    const agent = fakeAgent()
+    const subagents: SubagentLifecycle = {
+      waitForTreeWork: vi.fn(() => Promise.reject(new Error('SubagentError: UNAUTHORIZED'))),
+      drainDescendants: vi.fn(() => Promise.resolve()),
+    }
+    await expect(waitForQuiescence(subagents, view(agent), new AbortController().signal)).resolves.toBe('settled')
+  })
+
+  it('still surfaces unrelated errors from the join', async () => {
+    const agent = fakeAgent()
+    const subagents: SubagentLifecycle = {
+      waitForTreeWork: vi.fn(() => Promise.reject(new Error('boom'))),
+      drainDescendants: vi.fn(() => Promise.resolve()),
+    }
+    await expect(waitForQuiescence(subagents, view(agent), new AbortController().signal)).rejects.toThrow('boom')
   })
 })
