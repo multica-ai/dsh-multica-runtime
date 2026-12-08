@@ -18,10 +18,13 @@ a versioned JSONL protocol over stdio and composes over
 ## Local development
 
 The DSH packages used by this plugin are public npm packages. This checkout is
-currently validated against `@deepseek-ai/dsh@0.2.1-rc.2` and its matching
+currently validated against `@deepseek-ai/dsh@0.2.2-rc.5` and its matching
 `@deepseek-ai/dsh-*` package family. `engines.dsh` declares the supported range
-(`>=0.2.1-rc.2 <0.3.0`); DSH refuses to load the bundle outside it. DSH 0.1.x
-needs the previous `0.1.0-private.1` build.
+(`>=0.2.2-rc.1 <0.3.0`); DSH refuses to load the bundle outside it. DSH 0.1.x
+needs the previous `0.1.0-private.1` build, and DSH 0.2.1 needs
+`0.2.0-private.1`. This build selects the model via `agent.model.select()` and
+DSH 0.2.2's single-argument `installModelSelection(agentCtx)` so model changes
+apply to resumed sessions as well as new ones.
 
 ```bash
 pnpm install
