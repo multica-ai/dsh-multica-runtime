@@ -49,7 +49,7 @@ interface ActiveRun {
   toolNames: Map<string, string>
 }
 
-class ResumeRejectedError extends Error {
+export class ResumeRejectedError extends Error {
   constructor(message: string, options?: ErrorOptions) {
     super(message, options)
     this.name = 'ResumeRejectedError'
@@ -309,9 +309,9 @@ function resultFromReason(active: ActiveRun): Omit<Extract<OutboundFrame, { type
   }
 }
 
-async function createOrResumeAgent(
+export async function createOrResumeAgent(
   ctx: Context,
-  active: ActiveRun,
+  active: Pick<ActiveRun, 'command' | 'cancelRequested'>,
   selection: ModelSelection,
 ): Promise<{ handle: AgentHandle; resumed: boolean }> {
   const agents = ctx.get('agents')
